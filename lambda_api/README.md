@@ -25,3 +25,9 @@ Kết quả là `dist/lambda/web.zip` và `dist/lambda/worker.zip`. Chọn manag
 HTTP API cung cấp URL cho client gọi Lambda web. Kết nối từ web và worker đến MongoDB Atlas đi ra bằng mạng của Lambda. Địa chỉ nguồn có thể thay đổi. Ở đợt 5 cần đối chiếu đường kết nối đó với cấu hình network access của Atlas trước khi chạy thật. Thiết kế hiện tại dùng ZIP, AWS cấp phát public API endpoint và không khai báo NAT Gateway, Elastic IP hay repository ECR.
 
 Luồng web dùng `POST /api/ocr/uploads`, POST ảnh và các trường ký sẵn lên S3, rồi `POST /api/ocr/jobs` với JSON chứa `id`. Poll `GET /api/ocr/jobs/<id>` để lấy kết quả. Hai endpoint đồng bộ cũ vẫn phục vụ bản Flask local. Trong chế độ SQS chúng trả HTTP 409 kèm đường dẫn mới; với ảnh điểm thành phần dùng mode `detail`.
+
+## Staging
+
+Template `deploy/aws/lambda/template.yaml` dùng trực tiếp hai ZIP trong `dist/lambda/`. Kiểm tra template bằng `sam validate --lint` với `--template-file deploy/aws/lambda/template.yaml`. Khi deploy, chọn stack `ued-grade-staging`, region `ap-southeast-1`, capability `CAPABILITY_IAM` và một bucket artifact SAM cùng region. Sau khi deploy, sync nội dung `dist/frontend/` lên output `FrontendBucket`. Truy cập qua output `Website`.
+
+Parameter `MongoUri` là NoEcho, `MongoDatabase` mặc định là `ued_staging`. Khi chưa cấp URI, các API cần MongoDB trả HTTP 503. Dùng cùng database khi seed và khi cấu hình hai Lambda. Để nghiệm thu, kiểm tra `/api/stats`, tạo và thu hồi một lịch ICS thử, rồi upload một ảnh bảng điểm qua giao diện đến khi nhận kết quả. `/health` chỉ kiểm tra tiến trình web.

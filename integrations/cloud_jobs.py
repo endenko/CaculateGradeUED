@@ -34,9 +34,10 @@ def prepare(data):
         return {"error": "Invalid OCR mode"}, 400
     job_id = secrets.token_urlsafe(24)
     key = "uploads/" + job_id
+    jobs = db.mongo().ocr_jobs
     upload = client("s3").generate_presigned_post(
         os.environ["OCR_BUCKET"], key, Conditions=[["content-length-range", 1, LIMIT]], ExpiresIn=300)
-    db.mongo().ocr_jobs.insert_one({"_id": job_id, "key": key, "mode": mode, "status": "upload",
+    jobs.insert_one({"_id": job_id, "key": key, "mode": mode, "status": "upload",
                                     "expires": now() + timedelta(hours=24)})
     return {"id": job_id, "upload": upload}, 201
 

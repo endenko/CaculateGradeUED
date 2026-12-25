@@ -24,12 +24,20 @@ from utils import no_accent_vietnamese
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE, ".env"))
-MONGO_ENABLED = bool(os.environ.get("MONGODB_URI"))
+MONGO_ENABLED = bool(os.environ.get("MONGODB_URI")) or os.environ.get("OCR_BACKEND") == "sqs"
+
+
+class MongoNotConfigured(RuntimeError):
+    pass
+
 
 @lru_cache(maxsize=1)
 def mongo():
     from pymongo import MongoClient
-    client = MongoClient(os.environ["MONGODB_URI"], maxPoolSize=5, serverSelectionTimeoutMS=5000)
+    uri = os.environ.get("MONGODB_URI")
+    if not uri:
+        raise MongoNotConfigured("MongoDB is not configured")
+    client = MongoClient(uri, maxPoolSize=5, serverSelectionTimeoutMS=5000)
     return client[os.environ.get("MONGODB_DB", "ued")]
 
 
