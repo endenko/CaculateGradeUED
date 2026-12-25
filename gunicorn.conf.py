@@ -11,7 +11,7 @@ still win over anything set here.
 
 def post_fork(server, worker):
     try:
-        import ocr_queue
+        from ocr import ocr_queue
         ocr_queue.queue.ensure()
         server.log.info("OCR queue consumer started in worker pid=%s", worker.pid)
     except Exception:

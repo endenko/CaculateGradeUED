@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 
-import regulations
+from academics import regulations
 
 # Theo quy định hiện hành, có thể thay đổi.
 SCHOLARSHIP = {

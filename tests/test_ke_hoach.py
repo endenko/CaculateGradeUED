@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import unittest
 
-from ke_hoach import parse_plan
+from academics.ke_hoach import parse_plan
 
 
 def word(text, x, y):

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from regulations import letter_from_score10, round1, round2
+from academics.regulations import letter_from_score10, round1, round2
 
 # Điểm hệ 4 tăng dần. Cùng 4,0 thì lấy ngưỡng hệ 10 thấp hơn (A, không A+).
 PLAN_LETTERS = (

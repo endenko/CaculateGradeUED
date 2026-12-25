@@ -1,0 +1,8 @@
+flask>=3.0,<4
+werkzeug>=3.0,<4
+rapidfuzz>=3.0
+flask-limiter>=3,<4
+python-dotenv>=1,<2
+pymongo>=4.10,<5
+boto3>=1.35,<2
+apig-wsgi>=2.18,<3

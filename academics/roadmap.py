@@ -14,7 +14,7 @@ from utils import normalize
 
 _PASSING = {"A+", "A", "B+", "B", "C+", "C", "D+", "D", "P"}
 _FUZZY_MIN = 90
-_PLAN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ke_hoach_dao_tao.json")
+_PLAN_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "ke_hoach_dao_tao.json")
 _PLANS = None
 
 
@@ -30,20 +30,26 @@ def _token_subset(left: str, right: str) -> bool:
 
 def list_programs():
     import db
+    if db.MONGO_ENABLED:
+        return list(db.mongo().programs.find({}, {"_id": 0}).sort([("khoa", 1), ("nganh", 1)]))
     conn = db.get_db()
     try:
-        rows = conn.execute(
-            """
-            SELECT nganh, MIN(khoa) AS khoa, COUNT(*) AS so_mon,
-                   COALESCE(SUM(tin_chi), 0) AS tin_chi
-            FROM hoc_phan
-            WHERE nganh IS NOT NULL AND nganh != '' AND nganh != 'Danh sách gốc (repo)'
-            GROUP BY nganh
-            ORDER BY khoa, nganh
-            """
-        ).fetchall()
+        return _sqlite_programs(conn)
     finally:
         conn.close()
+
+
+def _sqlite_programs(conn):
+    rows = conn.execute(
+        """
+        SELECT nganh, MIN(khoa) AS khoa, COUNT(*) AS so_mon,
+               COALESCE(SUM(tin_chi), 0) AS tin_chi
+        FROM hoc_phan
+        WHERE nganh IS NOT NULL AND nganh != '' AND nganh != 'Danh sách gốc (repo)'
+        GROUP BY nganh
+        ORDER BY khoa, nganh
+        """
+    ).fetchall()
     return [
         {"nganh": r["nganh"], "khoa": r["khoa"], "so_mon": r["so_mon"], "tin_chi": int(r["tin_chi"] or 0)}
         for r in rows
@@ -52,6 +58,10 @@ def list_programs():
 
 def _program_courses(nganh: str):
     import db
+    if db.MONGO_ENABLED:
+        return list(db.mongo().courses.find(
+            {"nganh": nganh}, {"_id": 0, "ma_hp": 1, "ten_mon": 1, "tin_chi": 1},
+        ).sort([("ten_mon", 1), ("ma_hp", 1), ("ordinal", 1)]))
     conn = db.get_db()
     try:
         rows = conn.execute(
@@ -178,7 +188,7 @@ def _match_into(pool, needed, used_student, used_required, how_name, fuzzy):
 def _outside_total(ma_hp, ten_mon, exclude):
     if not exclude:
         return False
-    from ke_hoach import is_pe_or_defense
+    from academics.ke_hoach import is_pe_or_defense
     return is_pe_or_defense(ma_hp, ten_mon)
 
 

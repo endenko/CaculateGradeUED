@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import unittest
 
-from regulations import (
+from academics.regulations import (
     component_result, drl_result, letter_from_score10, round1, summarize,
 )
 

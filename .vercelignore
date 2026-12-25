@@ -4,3 +4,5 @@ tests
 tools
 LocalOCR.py
 *.db
+
+.codex/

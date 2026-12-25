@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import unittest
 
-import advising
+from academics import advising
 
 
 def course(name, letter, credits=3, ky="1", nam="2024-2025", lan=1, score=None):

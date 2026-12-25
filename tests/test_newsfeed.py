@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-import newsfeed
+from integrations import newsfeed
 
 
 class NewsTests(unittest.TestCase):

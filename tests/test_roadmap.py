@@ -2,7 +2,7 @@
 import unittest
 
 import db
-import roadmap
+from academics import roadmap
 
 
 class RoadmapTests(unittest.TestCase):

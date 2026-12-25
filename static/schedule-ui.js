@@ -6,17 +6,6 @@
         return String(value == null ? '' : value).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     }
 
-    async function poll(id) {
-        const deadline = Date.now() + 110000;
-        while (Date.now() < deadline) {
-            const info = await fetch('/api/ocr/jobs/' + id).then((res) => res.json());
-            if (info.status === 'done') return info.result;
-            if (info.status === 'error') throw new Error(info.error || 'OCR lỗi');
-            await new Promise((resolve) => setTimeout(resolve, 800));
-        }
-        throw new Error('OCR quá thời gian chờ');
-    }
-
     async function scan(mode, file) {
         const box = $('scheduleReview');
         box.hidden = false;
@@ -24,9 +13,10 @@
         const body = new FormData();
         body.append('file_anh', file);
         body.append('mode', mode);
-        const ticket = await fetch('/api/ocr/jobs', { method: 'POST', body }).then((res) => res.json());
-        if (!ticket.id) throw new Error(ticket.error || 'Không gửi được ảnh');
-        const result = await poll(ticket.id);
+        const response = await submitOcr(body);
+        const ticket = await response.json();
+        if (!response.ok || !ticket.id || ticket.accepted === false) throw new Error(ticket.error || 'Không gửi được ảnh');
+        const result = await pollOcr(ticket.id);
         if (!result || !result.success) throw new Error((result && result.error) || 'Không đọc được bảng');
         paintReview(mode, result);
     }

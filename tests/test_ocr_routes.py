@@ -4,7 +4,7 @@ import io
 import time
 import unittest
 
-import ocr_queue
+from ocr import ocr_queue
 from app import app, limiter
 
 

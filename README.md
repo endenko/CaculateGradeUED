@@ -466,35 +466,23 @@ Healthcheck cho Docker.
 ## 📁 Cấu trúc thư mục
 
 ```
-OCRWEBSITE/
-│
-├── app.py                  ⭐ File chính - Server Flask (Hybrid OCR)
-├── LocalOCR.py             📦 Bản gốc (tham khảo) - SQL Server + Google Vision
-├── db.py                   🗄️ Lớp database SQLite (thay SQL Server)
-├── seed_db.py              🌱 Tạo grade.db từ danh sách môn học
-├── grade.db                🗃️ SQLite database (tự tạo khi seed)
-│
-├── ocr/
-│   └── engines.py          👁️ 3 OCR engines: Tesseract + PaddleOCR(vi) + Google (tùy chọn)
-│
-├── data/
-│   └── danh_muc_mon.csv    📋 Danh sách môn học + tín chỉ (seed)
-│
-├── templates/
-│   ├── index.html          🌐 Giao diện chính (Bootstrap 5 + FontAwesome)
-│   └── index_ban_cu.html   📄 Phiên bản giao diện cũ
-│
-├── static/
-│   ├── style.css           🎨 CSS tùy chỉnh
-│   └── script.js           ⚡ Logic frontend (GPA, OCR, Simulation)
-│
-├── uploads/                📂 Thư mục lưu ảnh tạm sau khi upload OCR
-│
-├── Dockerfile              🐳 Build image (Tesseract + PaddleOCR + mô hình vi)
-├── docker-compose.yml      🐳 Chạy 1 lệnh: docker compose up -d --build
-├── requirements.txt        📦 Python dependencies (chính)
-├── requirements-google.txt 📦 (Tùy chọn) Chỉ khi dùng engine Google Vision
-└── .env.example            ⚙️ Mẫu biến môi trường
+CaculateGradeUED/
+├── app.py                 Điểm vào Flask, khai báo route và điều phối API
+├── academics/             Quy đổi điểm, cố vấn, mô phỏng và kế hoạch đào tạo
+├── ocr/                   Tiền xử lý ảnh, engine OCR, hàng đợi và đọc thời khóa biểu
+├── integrations/          Bảng tin UED, xuất Excel, lịch ICS và Google Calendar
+├── db.py, seed_db.py      Truy vấn SQLite và khởi tạo danh mục học phần
+├── utils.py               Chuẩn hóa văn bản dùng chung
+├── data/                  Danh mục học phần CSV và kế hoạch đào tạo JSON
+├── models/                Trọng số ONNX dùng cho OCR
+├── templates/, static/    Giao diện Flask, JavaScript, CSS và tài nguyên PWA
+├── uploads/               Ảnh mẫu và nơi nhận ảnh khi chạy local
+├── tests/                 Kiểm thử nghiệp vụ, API và OCR cùng dữ liệu mẫu
+├── tools/                 Trích xuất chương trình đào tạo và danh mục học phần
+├── scripts/               Tạo hình minh họa cho hướng dẫn sử dụng
+├── docs/                  Nguồn quy chế học vụ
+├── deploy/aws/            Triển khai EC2
+└── LocalOCR.py            Bản tham khảo dùng SQL Server và Google Vision
 ```
 
 ---

@@ -4,7 +4,7 @@ import unittest
 
 from PIL import Image, ImageDraw, ImageFont
 
-import schedule_ocr
+from ocr import schedule_ocr
 
 FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures")
 
