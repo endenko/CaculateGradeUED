@@ -38,4 +38,4 @@ Workflow `UED staging` chạy test, build frontend, đóng gói hai Lambda ZIP v
 
 Stack riêng `ued-grade-staging-ci` cấp IAM role cho GitHub OIDC. Trust policy giới hạn ở nhánh `main` của repo này. Template nằm trong `deploy/aws/lambda/github-oidc.yaml`.
 
-Khi có Atlas, thêm repository Actions secret `MONGODB_URI`, sau đó chọn **Actions → UED staging → Run workflow → main**. Lần deploy đó truyền URI vào parameter `MongoUri` cho cả hai Lambda. Dùng `python seed_db.py` với cùng URI và `MONGODB_DB=ued_staging` để nạp danh mục khi kết nối lần đầu.
+Khi có Atlas, thêm repository Actions secret `MONGODB_URI`, sau đó chọn **Actions → UED staging → Run workflow → main**. Lần deploy đó truyền URI vào parameter `MongoUri` cho cả hai Lambda. Workflow gọi trực tiếp Lambda web để kiểm tra kết nối từ AWS và nạp danh mục nếu database chưa có môn. Sau đó workflow kiểm tra số môn qua `/api/stats` trên CloudFront.

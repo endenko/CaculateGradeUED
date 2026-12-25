@@ -110,11 +110,19 @@ jobs:
           bucket=$(output FrontendBucket)
           dist=$(output DistributionId)
           site=$(output Website)
+          error=$(aws lambda invoke --function-name "$(output WebName)" \
+            --cli-binary-format raw-in-base64-out --payload '{"operation":"initialize-catalog"}' \
+            --query FunctionError --output text "$RUNNER_TEMP/catalog.json")
+          [[ "$error" == "None" ]]
+          jq -e '(.configured == false) or (.configured == true and .subjects > 0)' "$RUNNER_TEMP/catalog.json"
           aws s3 sync dist/frontend/ "s3://$bucket/" --delete --cache-control 'public,max-age=60' --only-show-errors
           id=$(aws cloudfront create-invalidation --distribution-id "$dist" --paths '/*' --query Invalidation.Id --output text)
           aws cloudfront wait invalidation-completed --distribution-id "$dist" --id "$id"
           curl -fsS --retry 3 "$site/" -o "$RUNNER_TEMP/index.html"
           cmp dist/frontend/index.html "$RUNNER_TEMP/index.html"
           curl -fsS --retry 3 "$site/health" | jq -e '.success and .queue=="sqs"'
+          if jq -e '.configured' "$RUNNER_TEMP/catalog.json" > /dev/null; then
+            curl -fsS --retry 3 "$site/api/stats" | jq -e '.subjects > 0'
+          fi
           curl -fsS --retry 3 -H 'Content-Type: application/json' -d '{}' "$site/api/export.xlsx" -o "$RUNNER_TEMP/export.xlsx"
           unzip -tq "$RUNNER_TEMP/export.xlsx"

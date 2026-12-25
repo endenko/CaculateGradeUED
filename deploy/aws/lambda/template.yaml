@@ -79,7 +79,7 @@ Resources:
       CodeUri: ../../../dist/lambda/web.zip
       Handler: lambda_api.web.handler
       MemorySize: 512
-      Timeout: 28
+      Timeout: 120  # Direct IAM invocation also initializes the catalogue.
       Environment:
         Variables:
           OCR_BUCKET: !Ref Uploads

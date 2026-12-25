@@ -22,7 +22,8 @@ def build():
             "--target", str(package), "-r", str(ROOT / "lambda_api/requirements-web.txt"),
         ], check=True)
         for name in ("app.py", "db.py", "utils.py", "lambda_api/web.py",
-                     "ocr/__init__.py", "ocr/pipeline.py", "data/ke_hoach_dao_tao.json"):
+                     "ocr/__init__.py", "ocr/pipeline.py", "data/ke_hoach_dao_tao.json",
+                     "data/danh_muc_mon.csv", "data/hoc_phan_ued.csv"):
             dest = package / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, dest)
