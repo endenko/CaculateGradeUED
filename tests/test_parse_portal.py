@@ -3,7 +3,7 @@ import os
 import unittest
 
 import app
-from solver import semester_options
+from academics.solver import semester_options
 
 
 FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "portal_hk2_2024.png")

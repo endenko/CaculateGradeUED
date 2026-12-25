@@ -2,7 +2,7 @@
 import unittest
 
 from app import app
-import calendar_feed
+from integrations import calendar_feed
 
 
 class CalendarFeedTests(unittest.TestCase):

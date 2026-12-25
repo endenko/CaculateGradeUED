@@ -17,3 +17,6 @@ uploads/*
 # OS
 Thumbs.db
 .DS_Store
+
+/.codex/
+/dist/

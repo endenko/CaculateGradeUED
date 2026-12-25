@@ -204,6 +204,33 @@ function downscale(file, maxSide = 2000) {
     });
 }
 
+async function submitOcr(formData) {
+    const mode = formData.get('mode');
+    const prepare = await fetch('/api/ocr/uploads', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({mode})
+    });
+    const ticket = await prepare.json();
+    if (!prepare.ok) throw new Error(ticket.error || 'Không thể tạo phiên tải ảnh');
+    if (ticket.local) return fetch('/api/ocr/jobs', {method: 'POST', body: formData});
+
+    const upload = new FormData();
+    Object.entries(ticket.upload.fields).forEach(([key, value]) => upload.append(key, value));
+    upload.append('file', formData.get('file_anh'));
+    const stored = await fetch(ticket.upload.url, {method: 'POST', body: upload});
+    if (!stored.ok) throw new Error('Tải ảnh lên S3 thất bại');
+    const options = {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: ticket.id})};
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            const result = await fetch('/api/ocr/jobs', options);
+            if (result.status < 500 || attempt === 2) return result;
+        } catch (error) {
+            if (attempt === 2) throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+}
+
 async function uploadOCR() {
     const file = pendingScanFile;
     if (!file) return alert("Vui lòng chọn ảnh và xác nhận vùng cắt trước bạn nhé!");
@@ -216,38 +243,36 @@ async function uploadOCR() {
     loading.style.display = 'inline-block';
     if (queueBox) { queueBox.hidden = false; queueBox.textContent = 'Đang đưa ảnh vào hàng đợi…'; }
     try {
-        const submit = await fetch('/api/ocr/jobs', { method: 'POST', body: formData });
+        const submit = await submitOcr(formData);
         const ticket = await submit.json();
-        if (!submit.ok || ticket.accepted === false) {
-            loading.style.display = 'none';
-            return alert(ticket.error || 'Không xếp hàng được');
-        }
+        if (!submit.ok || !ticket.id || ticket.accepted === false) throw new Error(ticket.error || 'Không xếp hàng được');
         const result = await pollOcr(ticket.id, queueBox);
-        loading.style.display = 'none';
-        if (!result || !result.success) return alert('Lỗi OCR: ' + ((result && result.error) || 'không rõ'));
-        if (!result.data || !result.data.length) return alert(NO_TABLE_MSG);
+        if (!result || !result.success) throw new Error('Lỗi OCR: ' + ((result && result.error) || 'không rõ'));
+        if (!result.data || !result.data.length) throw new Error(NO_TABLE_MSG);
         pendingOCR = result.data;
         pendingTerm = result.term || null;
         renderOCRReview(result.engine);
         if (queueBox) queueBox.textContent = 'Xong. Kiểm tra các dòng bên dưới rồi thêm vào bảng.';
     } catch (err) {
+        if (queueBox) queueBox.hidden = true;
+        alert(err.message || 'Lỗi kết nối server!');
+    } finally {
         loading.style.display = 'none';
-        alert('Lỗi kết nối server!');
     }
 }
 
 async function pollOcr(id, queueBox) {
     for (let i = 0; i < 120; i++) {
-        const res = await fetch('/api/ocr/jobs/' + id);
+        const res = await fetch('/api/ocr/jobs/' + encodeURIComponent(id), {cache: 'no-store'});
         const info = await res.json();
         if (!res.ok || info.found === false) {
-            return { success: false, error: 'Phiên quét không còn (máy chủ vừa khởi động lại). Hãy gửi lại ảnh.' };
+            return { success: false, error: info.error || 'Không lấy được trạng thái quét. Hãy gửi lại ảnh.' };
         }
         if (queueBox) {
             if (info.status === 'queued') {
-                queueBox.textContent = `Hàng đợi: vị trí ${info.position}. Ước tính chờ khoảng ${info.eta_seconds} giây (ETA = số việc phía trước × ${info.avg_seconds}s).`;
+                queueBox.textContent = info.position == null ? 'Ảnh đang chờ xử lý.' : `Hàng đợi: vị trí ${info.position}. Ước tính chờ khoảng ${info.eta_seconds} giây (ETA = số việc phía trước × ${info.avg_seconds}s).`;
             } else if (info.status === 'running') {
-                queueBox.textContent = `Đang nhận diện ảnh của bạn. Còn khoảng ${info.eta_seconds} giây.`;
+                queueBox.textContent = info.eta_seconds == null ? 'Đang nhận diện ảnh.' : `Đang nhận diện ảnh của bạn. Còn khoảng ${info.eta_seconds} giây.`;
             }
         }
         if (info.status === 'done') return info.result;

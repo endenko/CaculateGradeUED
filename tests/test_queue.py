@@ -5,7 +5,7 @@ import threading
 import time
 import unittest
 
-import ocr_queue
+from ocr import ocr_queue
 
 
 class QueueTests(unittest.TestCase):

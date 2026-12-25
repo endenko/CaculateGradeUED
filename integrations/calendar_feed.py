@@ -11,7 +11,7 @@ import os
 import secrets
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import db
 
@@ -44,16 +44,35 @@ def oauth_enabled() -> bool:
     return bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET"))
 
 
+def _utc_timestamp() -> str:
+    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+
+
 def save_feed(schedule: dict, previous: str = "") -> str:
-    ensure_tables()
     token = secrets.token_urlsafe(24)
+    created_at = _utc_timestamp()
+    if db.MONGO_ENABLED:
+        database = db.mongo()
+        feeds = database.calendar_feed
+        document = {"token": token, "schedule": schedule, "revoked": False, "created_at": created_at}
+        if previous:
+            def rotate(session):
+                feeds.update_one({"token": previous}, {"$set": {"revoked": True}}, session=session)
+                feeds.insert_one(document, session=session)
+
+            with database.client.start_session() as session:
+                session.with_transaction(rotate)
+        else:
+            feeds.insert_one(document)
+        return token
+    ensure_tables()
     conn = db.get_db()
     try:
         if previous:
             conn.execute("UPDATE calendar_feed SET revoked=1 WHERE token=?", (previous,))
         conn.execute(
             "INSERT INTO calendar_feed (token, schedule_json, created_at, revoked) VALUES (?,?,?,0)",
-            (token, json.dumps(schedule, ensure_ascii=False), datetime.utcnow().isoformat(timespec="seconds")),
+            (token, json.dumps(schedule, ensure_ascii=False), created_at),
         )
         conn.commit()
     finally:
@@ -62,6 +81,9 @@ def save_feed(schedule: dict, previous: str = "") -> str:
 
 
 def revoke_feed(token: str) -> None:
+    if db.MONGO_ENABLED:
+        db.mongo().calendar_feed.update_one({"token": token}, {"$set": {"revoked": True}})
+        return
     ensure_tables()
     conn = db.get_db()
     try:
@@ -72,6 +94,9 @@ def revoke_feed(token: str) -> None:
 
 
 def load_feed(token: str):
+    if db.MONGO_ENABLED:
+        row = db.mongo().calendar_feed.find_one({"token": token, "revoked": False})
+        return row["schedule"] if row else None
     ensure_tables()
     conn = db.get_db()
     try:
@@ -245,6 +270,16 @@ def refresh_access(refresh_token: str) -> str:
 
 
 def save_google(session_id: str, refresh_token: str, calendar_id: str = ""):
+    updated_at = _utc_timestamp()
+    if db.MONGO_ENABLED:
+        changes = {"session_id": session_id, "refresh_token": refresh_token, "updated_at": updated_at}
+        update = {"$set": changes}
+        if calendar_id:
+            changes["calendar_id"] = calendar_id
+        else:
+            update["$setOnInsert"] = {"calendar_id": ""}
+        db.mongo().google_calendar.update_one({"_id": session_id}, update, upsert=True)
+        return
     ensure_tables()
     conn = db.get_db()
     try:
@@ -255,7 +290,7 @@ def save_google(session_id: str, refresh_token: str, calendar_id: str = ""):
                  refresh_token=excluded.refresh_token,
                  calendar_id=COALESCE(NULLIF(excluded.calendar_id, ''), google_calendar.calendar_id),
                  updated_at=excluded.updated_at""",
-            (session_id, refresh_token, calendar_id or "", datetime.utcnow().isoformat(timespec="seconds")),
+            (session_id, refresh_token, calendar_id or "", updated_at),
         )
         conn.commit()
     finally:
@@ -263,6 +298,8 @@ def save_google(session_id: str, refresh_token: str, calendar_id: str = ""):
 
 
 def google_session(session_id: str):
+    if db.MONGO_ENABLED:
+        return db.mongo().google_calendar.find_one({"_id": session_id})
     ensure_tables()
     conn = db.get_db()
     try:

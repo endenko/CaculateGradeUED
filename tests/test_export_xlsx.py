@@ -3,7 +3,7 @@ import io
 import unittest
 import zipfile
 
-import export_xlsx
+from integrations import export_xlsx
 
 
 class XlsxTests(unittest.TestCase):

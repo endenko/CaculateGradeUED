@@ -10,3 +10,8 @@ uploads/*
 !uploads/*.jpg
 !uploads/*.jpeg
 README.md
+
+.codex/
+
+.env
+dist/

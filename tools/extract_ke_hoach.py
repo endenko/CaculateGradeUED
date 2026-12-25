@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from rapidocr import RapidOCR
 
-from ke_hoach import parse_plan
+from academics.ke_hoach import parse_plan
 from tools.build_ued_courses import NGANH, NGANH24
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

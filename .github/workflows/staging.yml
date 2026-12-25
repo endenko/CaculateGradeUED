@@ -1,0 +1,128 @@
+name: UED staging
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-1
+  STACK: ued-grade-staging
+  SAM_CLI_TELEMETRY: '0'
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1})'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt 'moto[s3,sqs]>=5,<6'
+      - name: Test API and OCR
+        env:
+          OCR_TEST_MONGO_URI: mongodb://127.0.0.1:27017
+          OCR_LIGHT: '1'
+          OMP_NUM_THREADS: '1'
+          AWS_DEFAULT_REGION: us-east-1
+        run: python -m unittest discover -s tests
+      - name: Build public frontend
+        run: python scripts/build_frontend.py
+      - name: Build ZIPs with Lambda-compatible native libraries
+        run: |
+          docker run --rm --platform linux/amd64 -v "$PWD:/work" -w /work \
+            --entrypoint /bin/sh public.ecr.aws/lambda/python:3.12 \
+            -ec 'python lambda_api/build_web.py && python lambda_api/build_worker.py'
+      - uses: aws-actions/setup-sam@v2
+      - run: sam validate --lint --region "$AWS_REGION" --template-file deploy/aws/lambda/template.yaml
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: staging-release
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency:
+      group: ued-grade-staging-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-release
+          path: dist
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::533569024040:role/ued-grade-staging-github
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: '533569024040'
+      - name: Package and update the staging stack
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: |
+          artifacts=$(aws cloudformation describe-stacks --stack-name aws-sam-cli-managed-default \
+            --query 'Stacks[0].Outputs[?OutputKey==`SourceBucket`].OutputValue | [0]' --output text)
+          aws cloudformation package --template-file deploy/aws/lambda/template.yaml \
+            --s3-bucket "$artifacts" --s3-prefix "$STACK" --output-template-file "$RUNNER_TEMP/packaged.yaml"
+          args=()
+          if [[ -n "$MONGODB_URI" ]]; then
+            umask 077
+            params="$RUNNER_TEMP/mongo.json"
+            trap 'rm -f "$params"' EXIT
+            jq -n '[{ParameterKey:"MongoUri",ParameterValue:env.MONGODB_URI}]' > "$params"
+            args+=(--parameter-overrides "file://$params")
+          fi
+          aws cloudformation deploy --template-file "$RUNNER_TEMP/packaged.yaml" \
+            --stack-name "$STACK" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset "${args[@]}"
+      - name: Publish frontend and verify the live release
+        run: |
+          outputs=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs')
+          output() { jq -er --arg key "$1" '.[] | select(.OutputKey==$key) | .OutputValue' <<< "$outputs"; }
+          bucket=$(output FrontendBucket)
+          dist=$(output DistributionId)
+          site=$(output Website)
+          error=$(aws lambda invoke --function-name "$(output WebName)" \
+            --cli-binary-format raw-in-base64-out --payload '{"operation":"initialize-catalog"}' \
+            --query FunctionError --output text "$RUNNER_TEMP/catalog.json")
+          [[ "$error" == "None" ]]
+          jq -e '(.configured == false) or (.configured == true and .subjects > 0)' "$RUNNER_TEMP/catalog.json"
+          aws s3 sync dist/frontend/ "s3://$bucket/" --delete --cache-control 'public,max-age=60' --only-show-errors
+          id=$(aws cloudfront create-invalidation --distribution-id "$dist" --paths '/*' --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$dist" --id "$id"
+          curl -fsS --retry 3 "$site/" -o "$RUNNER_TEMP/index.html"
+          cmp dist/frontend/index.html "$RUNNER_TEMP/index.html"
+          curl -fsS --retry 3 "$site/health" | jq -e '.success and .queue=="sqs"'
+          if jq -e '.configured' "$RUNNER_TEMP/catalog.json" > /dev/null; then
+            curl -fsS --retry 3 "$site/api/stats" | jq -e '.subjects > 0'
+          fi
+          curl -fsS --retry 3 -H 'Content-Type: application/json' -d '{}' "$site/api/export.xlsx" -o "$RUNNER_TEMP/export.xlsx"
+          unzip -tq "$RUNNER_TEMP/export.xlsx"
