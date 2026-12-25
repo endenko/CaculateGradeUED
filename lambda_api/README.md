@@ -31,3 +31,11 @@ Luồng web dùng `POST /api/ocr/uploads`, POST ảnh và các trường ký s�
 Template `deploy/aws/lambda/template.yaml` dùng trực tiếp hai ZIP trong `dist/lambda/`. Kiểm tra template bằng `sam validate --lint` với `--template-file deploy/aws/lambda/template.yaml`. Khi deploy, chọn stack `ued-grade-staging`, region `ap-southeast-1`, capability `CAPABILITY_IAM` và một bucket artifact SAM cùng region. Sau khi deploy, sync nội dung `dist/frontend/` lên output `FrontendBucket`. Truy cập qua output `Website`.
 
 Parameter `MongoUri` là NoEcho, `MongoDatabase` mặc định là `ued_staging`. Khi chưa cấp URI, các API cần MongoDB trả HTTP 503. Dùng cùng database khi seed và khi cấu hình hai Lambda. Để nghiệm thu, kiểm tra `/api/stats`, tạo và thu hồi một lịch ICS thử, rồi upload một ảnh bảng điểm qua giao diện đến khi nhận kết quả. `/health` chỉ kiểm tra tiến trình web.
+
+## GitHub Actions
+
+Workflow `UED staging` chạy test, build frontend, đóng gói hai Lambda ZIP và kiểm tra SAM trên pull request vào `main`. Sau khi merge, workflow dùng lại các artifact do job kiểm tra của cùng lần chạy tạo ra, cập nhật stack hiện hữu, đồng bộ S3, làm mới CloudFront và kiểm tra trang chủ, health và workbook XLSX qua URL staging.
+
+Stack riêng `ued-grade-staging-ci` cấp IAM role cho GitHub OIDC. Trust policy giới hạn ở nhánh `main` của repo này. Template nằm trong `deploy/aws/lambda/github-oidc.yaml`.
+
+Khi có Atlas, thêm repository Actions secret `MONGODB_URI`, sau đó chọn **Actions → UED staging → Run workflow → main**. Lần deploy đó truyền URI vào parameter `MongoUri` cho cả hai Lambda. Dùng `python seed_db.py` với cùng URI và `MONGODB_DB=ued_staging` để nạp danh mục khi kết nối lần đầu.
